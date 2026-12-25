@@ -1,0 +1,45 @@
+name: Проверка и выпуск APK
+on:
+  push:
+    branches: ['release/android-203']
+    paths: ['apk/**', '.github/workflows/android-203.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить файл, версию, пакет и сертификат
+        run: |
+          set -euo pipefail
+          cat apk/*.part > semeyny-budget.apk
+          echo '8fd58792f1e02f3024c8b1d7dd31096271fa6d5574c50e0f662f3e21fafa324b  semeyny-budget.apk' | sha256sum -c -
+          BIN=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BIN}apksigner" verify --print-certs semeyny-budget.apk | tee cert.txt
+          grep -Fi 'Signer #1 certificate SHA-256 digest: 2e364fb57c135cb13d0a6d89a76949b59da5725de4925425a6ab0edafbb3f642' cert.txt
+          "${BIN}aapt" dump badging semeyny-budget.apk > info
+          grep -F "package: name='by.semya.family_budget' versionCode='203'" info
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/morgunovaja-gif/semeyny-budget-download/main/version.json -o previous.json
+          test "$(jq -r .build previous.json)" -lt 203
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Выпустить подписанный APK и проверить скачивание
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat apk/*.part > semeyny-budget.apk
+          echo '8fd58792f1e02f3024c8b1d7dd31096271fa6d5574c50e0f662f3e21fafa324b  semeyny-budget.apk' | sha256sum -c -
+          gh release create android-203 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана №203' --notes 'Личные фонды создаются по выбору семьи. Сохранены остатки. Проверка распределения дохода до копейки.'
+          curl -fsSL --retry 5 --retry-all-errors https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-203/semeyny-budget.apk -o published.apk
+          echo '8fd58792f1e02f3024c8b1d7dd31096271fa6d5574c50e0f662f3e21fafa324b  published.apk' | sha256sum -c -
