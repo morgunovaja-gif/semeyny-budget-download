@@ -1,0 +1,33 @@
+name: Проверить и опубликовать Android 214
+on:
+  push:
+    branches: ['release/android-214']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Проверить файл, версию и сертификат
+        run: |
+          set -euo pipefail
+          cat apk/*.part > package.zip
+          unzip -p package.zip DvaKarmana-214.apk > semeyny-budget.apk
+          echo 'd883f36322b32ae0b447d4bb6760423345e7e5a6addd0f2711ab6f03588e48f6  semeyny-budget.apk' | sha256sum -c -
+          BIN=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BIN}apksigner" verify --print-certs semeyny-budget.apk > cert.txt
+          grep -Fi 'certificate SHA-256 digest: 2e364fb57c135cb13d0a6d89a76949b59da5725de4925425a6ab0edafbb3f642' cert.txt
+          "${BIN}aapt" dump badging semeyny-budget.apk > info
+          grep -F "package: name='by.semya.family_budget' versionCode='214'" info
+      - name: Опубликовать APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create android-214 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана · 214' --notes 'Защита от повторного сохранения и удаления записей. При импорте из банка видна исходная сумма, пересчёт валюты нужно подтвердить. Сократили число запросов при оплате доставки.'
+      - name: Проверить скачивание без авторизации
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors 'https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-214/semeyny-budget.apk' -o public.apk
+          echo 'd883f36322b32ae0b447d4bb6760423345e7e5a6addd0f2711ab6f03588e48f6  public.apk' | sha256sum -c -
