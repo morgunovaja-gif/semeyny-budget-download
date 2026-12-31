@@ -1,5 +1,5 @@
 {
-  "build": 211,
-  "notes": "В закупках платежи за доставку идут в «Доставку». Проверь прежние платежи во вкладке «Фонды». Расход можно разделить между кошельками.",
-  "url": "https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-211/semeyny-budget.apk"
+  "build": 214,
+  "notes": "Защита от повторного сохранения и удаления записей. При импорте из банка видна исходная сумма, пересчёт валюты нужно подтвердить. Сократили число запросов при оплате доставки.",
+  "url": "https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-214/semeyny-budget.apk"
 }
