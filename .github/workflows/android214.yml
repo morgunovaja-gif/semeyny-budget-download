@@ -26,7 +26,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create android-214 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана · 214' --notes 'Защита от повторного сохранения и удаления записей. При импорте из банка видна исходная сумма, пересчёт валюты нужно подтвердить. Сократили число запросов при оплате доставки.'
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/505747743"
+          if gh api "$endpoint" > /tmp/info.json; then
+            jq -e '.tag_name=="android-214" and (.assets | length==1) and .assets[0].name=="semeyny-budget.apk"' /tmp/info.json
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -r '.assets[0].id' /tmp/info.json)" > check.apk
+            echo 'd883f36322b32ae0b447d4bb6760423345e7e5a6addd0f2711ab6f03588e48f6  check.apk' | sha256sum -c -
+            if jq -e '.draft' /tmp/info.json; then
+              gh api -X PATCH "$endpoint" -F draft=false -f make_latest=true --silent
+            fi
+          else
+            gh release view android-214 || gh release create android-214 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана · 214' --notes 'Защита от повторного сохранения и удаления записей. При импорте из банка видна исходная сумма, пересчёт валюты нужно подтвердить. Сократили число запросов при оплате доставки.'
+          fi
       - name: Проверить скачивание без авторизации
         run: |
           curl -fsSL --retry 6 --retry-all-errors 'https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-214/semeyny-budget.apk' -o public.apk
