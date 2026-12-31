@@ -1,0 +1,33 @@
+name: Проверить и опубликовать Android 211
+on:
+  push:
+    branches: ['release/android-211']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Проверить файл, версию и сертификат
+        run: |
+          set -euo pipefail
+          cat apk/*.part > package.zip
+          unzip -p package.zip DvaKarmana-211.apk > semeyny-budget.apk
+          echo 'f2a353529b805f4155a8fdcb2a73dff9ada8787aea75656c3e47f6884695d8e6  semeyny-budget.apk' | sha256sum -c -
+          BIN=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BIN}apksigner" verify --print-certs semeyny-budget.apk > cert.txt
+          grep -Fi 'certificate SHA-256 digest: 2e364fb57c135cb13d0a6d89a76949b59da5725de4925425a6ab0edafbb3f642' cert.txt
+          "${BIN}aapt" dump badging semeyny-budget.apk > info
+          grep -F "package: name='by.semya.family_budget' versionCode='211'" info
+      - name: Опубликовать APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create android-211 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана · 211' --notes 'В закупках платежи за доставку и товар учтены отдельно. Проверьте прежние платежи на вкладке Фонды. Можно разделить оплату между кошельками.'
+      - name: Проверить скачивание без авторизации
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors 'https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-211/semeyny-budget.apk' -o public.apk
+          echo 'f2a353529b805f4155a8fdcb2a73dff9ada8787aea75656c3e47f6884695d8e6  public.apk' | sha256sum -c -
