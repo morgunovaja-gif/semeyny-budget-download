@@ -1,0 +1,33 @@
+name: Проверить и опубликовать Android 206
+on:
+  push:
+    branches: ['release/android-206']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Проверить файл, версию и сертификат
+        run: |
+          set -euo pipefail
+          cat apk/*.part > package.zip
+          unzip -p package.zip DvaKarmana-206.apk > semeyny-budget.apk
+          echo 'c97e93301104407bfa840f25b2bc2dd84a2961d1542a289aaf516f7eb72bf972  semeyny-budget.apk' | sha256sum -c -
+          BIN=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BIN}apksigner" verify --print-certs semeyny-budget.apk > cert.txt
+          grep -Fi 'certificate SHA-256 digest: 2e364fb57c135cb13d0a6d89a76949b59da5725de4925425a6ab0edafbb3f642' cert.txt
+          "${BIN}aapt" dump badging semeyny-budget.apk > info
+          grep -F "package: name='by.semya.family_budget' versionCode='206'" info
+      - name: Опубликовать APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create android-206 semeyny-budget.apk --target "$GITHUB_SHA" --latest --title 'Два кармана · 206' --notes 'Фонды закупок, доплата из личного кошелька и перевод остатка в доставку после окончания выкупа.'
+      - name: Проверить скачивание без авторизации
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors 'https://github.com/morgunovaja-gif/semeyny-budget-download/releases/download/android-206/semeyny-budget.apk' -o public.apk
+          echo 'c97e93301104407bfa840f25b2bc2dd84a2961d1542a289aaf516f7eb72bf972  public.apk' | sha256sum -c -
